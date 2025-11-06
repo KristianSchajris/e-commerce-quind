@@ -1,0 +1,42 @@
+%% Diagrama de Estados de Órdenes (OrderStatus)
+%% Basado en ADR-004: PENDING, CONFIRMED, PAYMENT_PROCESSING, PAID, SHIPPED, DELIVERED, CANCELLED, FAILED
+stateDiagram-v2
+  [*] --> PENDING : OrderCreated
+
+  %% Validación y confirmación
+  PENDING --> CONFIRMED : Stock validado / Orden verificada
+  PENDING --> CANCELLED : Cancelación solicitada
+
+  %% Proceso de pago
+  CONFIRMED --> PAYMENT_PROCESSING : Iniciar pago
+  PAYMENT_PROCESSING --> PAID : PaymentProcessed
+  PAYMENT_PROCESSING --> FAILED : PaymentFailed
+
+  %% Cancelaciones
+  CONFIRMED --> CANCELLED : Cancelación por cliente
+  PAYMENT_PROCESSING --> CANCELLED : Cancelación por timeout/reglas
+
+  %% Fulfillment y entrega
+  PAID --> SHIPPED : Orden despachada
+  SHIPPED --> DELIVERED : Entregada al cliente
+
+  %% Estados finales
+  CANCELLED --> [*]
+  FAILED --> [*]
+  DELIVERED --> [*]
+
+  %% Notas y restricciones
+  note right of PENDING
+    - Creada y en espera de validaciones
+    - Puede cancelarse antes de confirmarse
+  end note
+
+  note right of PAYMENT_PROCESSING
+    - Transición a PAID o FAILED
+    - Reintentos posibles (saga)
+  end note
+
+  note right of PAID
+    - Habilita procesos de fulfillment
+    - Notificaciones de confirmación
+  end note

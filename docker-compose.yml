@@ -1,0 +1,388 @@
+services:
+  # API Gateway
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-docker}
+      - SERVER_PORT=8080
+      - SPRING_REDIS_HOST=${GATEWAY_REDIS_HOST:-redis}
+      - SPRING_DATA_REDIS_HOST=${GATEWAY_REDIS_HOST:-redis}
+      - REDIS_HOST=${GATEWAY_REDIS_HOST:-redis}
+      - REDIS_PORT=${GATEWAY_REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DATABASE=${REDIS_DATABASE:-0}
+      - ORDER_SERVICE_URL=http://order-service:${ORDER_SERVICE_PORT:-8081}
+      - PAYMENT_SERVICE_URL=http://payment-service:${PAYMENT_SERVICE_PORT:-8082}
+      - NOTIFICATION_SERVICE_URL=http://notification-service:${NOTIFICATION_SERVICE_PORT:-8083}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8080}
+      - CORS_ALLOWED_METHODS=${CORS_ALLOWED_METHODS:-GET,POST,PUT,PATCH,DELETE,OPTIONS}
+      - CORS_ALLOWED_HEADERS=${CORS_ALLOWED_HEADERS:-*}
+      - CORS_ALLOW_CREDENTIALS=${CORS_ALLOW_CREDENTIALS:-true}
+      - GATEWAY_RATE_LIMIT_REQUESTS_PER_SECOND=${GATEWAY_RATE_LIMIT_REQUESTS_PER_SECOND:-10}
+      - GATEWAY_RATE_LIMIT_BURST_CAPACITY=${GATEWAY_RATE_LIMIT_BURST_CAPACITY:-20}
+      - GATEWAY_CIRCUIT_BREAKER_FAILURE_THRESHOLD=${GATEWAY_CIRCUIT_BREAKER_FAILURE_THRESHOLD:-5}
+      - GATEWAY_CIRCUIT_BREAKER_TIMEOUT=${GATEWAY_CIRCUIT_BREAKER_TIMEOUT:-60s}
+      - LOG_LEVEL_ROOT=${LOG_LEVEL_ROOT:-INFO}
+      - LOG_LEVEL_COM_ECOMMERCE=${LOG_LEVEL_COM_ECOMMERCE:-DEBUG}
+      - LOG_FORMAT=${LOG_FORMAT:-JSON}
+      - METRICS_ENABLED=${METRICS_ENABLED:-true}
+      - HEALTH_CHECK_ENABLED=${HEALTH_CHECK_ENABLED:-true}
+    depends_on:
+      - redis
+      - order-service
+      - payment-service
+      - notification-service
+    networks:
+      - ecommerce-network
+
+  # Order Service
+  order-service:
+    build:
+      context: .
+      dockerfile: order-service/Dockerfile
+    ports:
+      - "${ORDER_SERVICE_PORT:-8081}:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-docker}
+      - SERVER_PORT=8081
+      - R2DBC_URL=r2dbc:postgresql://${ORDER_DB_HOST:-order-db}:${ORDER_DB_PORT:-5432}/${ORDER_DB_NAME:-orderdb}
+      - R2DBC_USERNAME=${ORDER_DB_USERNAME:-orderuser}
+      - R2DBC_PASSWORD=${ORDER_DB_PASSWORD:-orderpass}
+      - R2DBC_POOL_SIZE=${ORDER_DB_POOL_SIZE:-10}
+      - MONGODB_URI=mongodb://${ORDER_MONGO_HOST:-order-events-db}:${ORDER_MONGO_PORT:-27017}/${ORDER_MONGO_DATABASE:-order_events}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      - KAFKA_CONSUMER_GROUP_ID=${KAFKA_CONSUMER_GROUP_ID_PREFIX:-ecommerce}-order-service
+      - KAFKA_AUTO_OFFSET_RESET=${KAFKA_AUTO_OFFSET_RESET:-earliest}
+      - KAFKA_ENABLE_AUTO_COMMIT=${KAFKA_ENABLE_AUTO_COMMIT:-false}
+      - KAFKA_TOPIC_ORDER_EVENTS=${KAFKA_TOPIC_ORDER_EVENTS:-order-events}
+      - KAFKA_TOPIC_PAYMENT_EVENTS=${KAFKA_TOPIC_PAYMENT_EVENTS:-payment-events}
+      - KAFKA_TOPIC_NOTIFICATION_EVENTS=${KAFKA_TOPIC_NOTIFICATION_EVENTS:-notification-events}
+      - SPRING_DATA_REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DATABASE=${REDIS_DATABASE:-0}
+      - REDIS_TIMEOUT=${REDIS_TIMEOUT:-2000ms}
+      - REDIS_POOL_MAX_ACTIVE=${REDIS_POOL_MAX_ACTIVE:-8}
+      - REDIS_POOL_MAX_IDLE=${REDIS_POOL_MAX_IDLE:-8}
+      - CACHE_TTL_ORDER_MINUTES=${CACHE_TTL_ORDER_MINUTES:-30}
+      - ORDER_MAX_ITEMS_PER_ORDER=${ORDER_MAX_ITEMS_PER_ORDER:-50}
+      - ORDER_PROCESSING_TIMEOUT_MINUTES=${ORDER_PROCESSING_TIMEOUT_MINUTES:-30}
+      - ORDER_CANCELLATION_TIMEOUT_HOURS=${ORDER_CANCELLATION_TIMEOUT_HOURS:-24}
+      - LOG_LEVEL_ROOT=${LOG_LEVEL_ROOT:-INFO}
+      - LOG_LEVEL_COM_ECOMMERCE=${LOG_LEVEL_COM_ECOMMERCE:-DEBUG}
+      - LOG_FORMAT=${LOG_FORMAT:-JSON}
+      - LOG_INCLUDE_CORRELATION_ID=${LOG_INCLUDE_CORRELATION_ID:-true}
+      - LOG_INCLUDE_TRACE_ID=${LOG_INCLUDE_TRACE_ID:-true}
+      - METRICS_ENABLED=${METRICS_ENABLED:-true}
+      - METRICS_EXPORT_PROMETHEUS=${METRICS_EXPORT_PROMETHEUS:-true}
+      - METRICS_STEP=${METRICS_STEP:-60s}
+      - HEALTH_CHECK_ENABLED=${HEALTH_CHECK_ENABLED:-true}
+      - HEALTH_CHECK_SHOW_DETAILS=${HEALTH_CHECK_SHOW_DETAILS:-always}
+      - ENVIRONMENT=${ENVIRONMENT:-docker}
+    depends_on:
+      - order-db
+      - order-events-db
+      - kafka
+      - redis
+    networks:
+      - ecommerce-network
+
+  # Payment Service
+  payment-service:
+    build:
+      context: .
+      dockerfile: payment-service/Dockerfile
+    ports:
+      - "${PAYMENT_SERVICE_PORT:-8082}:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-docker}
+      - SERVER_PORT=8082
+      - R2DBC_URL=r2dbc:postgresql://${PAYMENT_DB_HOST:-payment-db}:${PAYMENT_DB_PORT:-5432}/${PAYMENT_DB_NAME:-paymentdb}
+      - R2DBC_USERNAME=${PAYMENT_DB_USERNAME:-paymentuser}
+      - R2DBC_PASSWORD=${PAYMENT_DB_PASSWORD:-paymentpass}
+      - R2DBC_POOL_SIZE=${PAYMENT_DB_POOL_SIZE:-10}
+      - MONGODB_URI=mongodb://${PAYMENT_MONGO_HOST:-payment-events-db}:${PAYMENT_MONGO_PORT:-27017}/${PAYMENT_MONGO_DATABASE:-payment_events}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      - KAFKA_CONSUMER_GROUP_ID=${KAFKA_CONSUMER_GROUP_ID_PREFIX:-ecommerce}-payment-service
+      - KAFKA_AUTO_OFFSET_RESET=${KAFKA_AUTO_OFFSET_RESET:-earliest}
+      - KAFKA_ENABLE_AUTO_COMMIT=${KAFKA_ENABLE_AUTO_COMMIT:-false}
+      - KAFKA_TOPIC_ORDER_EVENTS=${KAFKA_TOPIC_ORDER_EVENTS:-order-events}
+      - KAFKA_TOPIC_PAYMENT_EVENTS=${KAFKA_TOPIC_PAYMENT_EVENTS:-payment-events}
+      - KAFKA_TOPIC_NOTIFICATION_EVENTS=${KAFKA_TOPIC_NOTIFICATION_EVENTS:-notification-events}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DATABASE=${REDIS_DATABASE:-1}
+      - REDIS_TIMEOUT=${REDIS_TIMEOUT:-2000ms}
+      - REDIS_POOL_MAX_ACTIVE=${REDIS_POOL_MAX_ACTIVE:-8}
+      - REDIS_POOL_MAX_IDLE=${REDIS_POOL_MAX_IDLE:-8}
+      - CACHE_TTL_PAYMENT_MINUTES=${CACHE_TTL_PAYMENT_MINUTES:-60}
+      - PAYMENT_SUCCESS_RATE=${PAYMENT_SUCCESS_RATE:-0.8}
+      - PAYMENT_PROCESSING_DELAY_MS=${PAYMENT_PROCESSING_DELAY_MS:-2000}
+      - PAYMENT_MAX_RETRIES=${PAYMENT_MAX_RETRIES:-3}
+      - PAYMENT_TIMEOUT_SECONDS=${PAYMENT_TIMEOUT_SECONDS:-30}
+      - PAYMENT_RETRY_DELAY_SECONDS=${PAYMENT_RETRY_DELAY_SECONDS:-5}
+      - PAYMENT_MAX_AMOUNT=${PAYMENT_MAX_AMOUNT:-10000.00}
+      - LOG_LEVEL_ROOT=${LOG_LEVEL_ROOT:-INFO}
+      - LOG_LEVEL_COM_ECOMMERCE=${LOG_LEVEL_COM_ECOMMERCE:-DEBUG}
+      - LOG_FORMAT=${LOG_FORMAT:-JSON}
+      - LOG_INCLUDE_CORRELATION_ID=${LOG_INCLUDE_CORRELATION_ID:-true}
+      - LOG_INCLUDE_TRACE_ID=${LOG_INCLUDE_TRACE_ID:-true}
+      - METRICS_ENABLED=${METRICS_ENABLED:-true}
+      - METRICS_EXPORT_PROMETHEUS=${METRICS_EXPORT_PROMETHEUS:-true}
+      - METRICS_STEP=${METRICS_STEP:-60s}
+      - HEALTH_CHECK_ENABLED=${HEALTH_CHECK_ENABLED:-true}
+      - HEALTH_CHECK_SHOW_DETAILS=${HEALTH_CHECK_SHOW_DETAILS:-always}
+      - ENVIRONMENT=${ENVIRONMENT:-docker}
+    depends_on:
+      - payment-db
+      - payment-events-db
+      - kafka
+      - redis
+    networks:
+      - ecommerce-network
+
+  # Notification Service
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    ports:
+      - "${NOTIFICATION_SERVICE_PORT:-8083}:8083"
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-docker}
+      - SERVER_PORT=8083
+      - SPRING_REDIS_HOST=${REDIS_HOST:-redis}
+      - SPRING_DATA_REDIS_HOST=${REDIS_HOST:-redis}
+      - R2DBC_URL=r2dbc:postgresql://${NOTIFICATION_DB_HOST:-notification-db}:${NOTIFICATION_DB_PORT:-5432}/${NOTIFICATION_DB_NAME:-notificationdb}
+      - R2DBC_USERNAME=${NOTIFICATION_DB_USERNAME:-notificationuser}
+      - R2DBC_PASSWORD=${NOTIFICATION_DB_PASSWORD:-notificationpass}
+      - R2DBC_POOL_SIZE=${NOTIFICATION_DB_POOL_SIZE:-10}
+      - MONGODB_URI=mongodb://${NOTIFICATION_MONGO_HOST:-notification-events-db}:${NOTIFICATION_MONGO_PORT:-27017}/${NOTIFICATION_MONGO_DATABASE:-notification_events}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      - KAFKA_CONSUMER_GROUP_ID=${KAFKA_CONSUMER_GROUP_ID_PREFIX:-ecommerce}-notification-service
+      - KAFKA_AUTO_OFFSET_RESET=${KAFKA_AUTO_OFFSET_RESET:-earliest}
+      - KAFKA_ENABLE_AUTO_COMMIT=${KAFKA_ENABLE_AUTO_COMMIT:-false}
+      - KAFKA_TOPIC_ORDER_EVENTS=${KAFKA_TOPIC_ORDER_EVENTS:-order-events}
+      - KAFKA_TOPIC_PAYMENT_EVENTS=${KAFKA_TOPIC_PAYMENT_EVENTS:-payment-events}
+      - KAFKA_TOPIC_NOTIFICATION_EVENTS=${KAFKA_TOPIC_NOTIFICATION_EVENTS:-notification-events}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DATABASE=${REDIS_DATABASE:-2}
+      - REDIS_TIMEOUT=${REDIS_TIMEOUT:-2000ms}
+      - REDIS_POOL_MAX_ACTIVE=${REDIS_POOL_MAX_ACTIVE:-8}
+      - REDIS_POOL_MAX_IDLE=${REDIS_POOL_MAX_IDLE:-8}
+      - CACHE_TTL_NOTIFICATION_MINUTES=${CACHE_TTL_NOTIFICATION_MINUTES:-15}
+      - NOTIFICATION_RETRY_ATTEMPTS=${NOTIFICATION_RETRY_ATTEMPTS:-3}
+      - NOTIFICATION_RETRY_DELAY_SECONDS=${NOTIFICATION_RETRY_DELAY_SECONDS:-10}
+      - NOTIFICATION_BATCH_SIZE=${NOTIFICATION_BATCH_SIZE:-100}
+      - LOG_LEVEL_ROOT=${LOG_LEVEL_ROOT:-INFO}
+      - LOG_LEVEL_COM_ECOMMERCE=${LOG_LEVEL_COM_ECOMMERCE:-DEBUG}
+      - LOG_FORMAT=${LOG_FORMAT:-JSON}
+      - LOG_INCLUDE_CORRELATION_ID=${LOG_INCLUDE_CORRELATION_ID:-true}
+      - LOG_INCLUDE_TRACE_ID=${LOG_INCLUDE_TRACE_ID:-true}
+      - METRICS_ENABLED=${METRICS_ENABLED:-true}
+      - METRICS_EXPORT_PROMETHEUS=${METRICS_EXPORT_PROMETHEUS:-true}
+      - METRICS_STEP=${METRICS_STEP:-60s}
+      - HEALTH_CHECK_ENABLED=${HEALTH_CHECK_ENABLED:-true}
+      - HEALTH_CHECK_SHOW_DETAILS=${HEALTH_CHECK_SHOW_DETAILS:-always}
+      - ENVIRONMENT=${ENVIRONMENT:-docker}
+    depends_on:
+      - notification-db
+      - notification-events-db
+      - kafka
+      - redis
+    networks:
+      - ecommerce-network
+
+  # PostgreSQL Databases (separate instance per service)
+  order-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=${ORDER_DB_NAME:-orderdb}
+      - POSTGRES_USER=${ORDER_DB_USERNAME:-orderuser}
+      - POSTGRES_PASSWORD=${ORDER_DB_PASSWORD:-orderpass}
+    volumes:
+      - order_db_data:/var/lib/postgresql/data
+      - ./scripts/sql/init-order-db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "${ORDER_DB_PORT:-5432}:5432"
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ORDER_DB_USERNAME:-orderuser} -d ${ORDER_DB_NAME:-orderdb}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  payment-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=${PAYMENT_DB_NAME:-paymentdb}
+      - POSTGRES_USER=${PAYMENT_DB_USERNAME:-paymentuser}
+      - POSTGRES_PASSWORD=${PAYMENT_DB_PASSWORD:-paymentpass}
+    volumes:
+      - payment_db_data:/var/lib/postgresql/data
+      - ./scripts/sql/init-payment-db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5433:5432"
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PAYMENT_DB_USERNAME:-paymentuser} -d ${PAYMENT_DB_NAME:-paymentdb}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  notification-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=${NOTIFICATION_DB_NAME:-notificationdb}
+      - POSTGRES_USER=${NOTIFICATION_DB_USERNAME:-notificationuser}
+      - POSTGRES_PASSWORD=${NOTIFICATION_DB_PASSWORD:-notificationpass}
+    volumes:
+      - notification_db_data:/var/lib/postgresql/data
+      - ./scripts/sql/init-notification-db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5434:5432"
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NOTIFICATION_DB_USERNAME:-notificationuser} -d ${NOTIFICATION_DB_NAME:-notificationdb}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MongoDB Databases (separate instance per service)
+  order-events-db:
+    image: mongo:7.0
+    environment:
+      - MONGO_INITDB_DATABASE=${ORDER_MONGO_DATABASE:-order_events}
+    volumes:
+      - order_events_data:/data/db
+    ports:
+      - "${ORDER_MONGO_PORT:-27017}:27017"
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  payment-events-db:
+    image: mongo:7.0
+    environment:
+      - MONGO_INITDB_DATABASE=${PAYMENT_MONGO_DATABASE:-payment_events}
+    volumes:
+      - payment_events_data:/data/db
+    ports:
+      - "27018:27017"
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  notification-events-db:
+    image: mongo:7.0
+    environment:
+      - MONGO_INITDB_DATABASE=${NOTIFICATION_MONGO_DATABASE:-notification_events}
+    volumes:
+      - notification_events_data:/data/db
+    ports:
+      - "27019:27017"
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis (shared cache)
+  redis:
+    image: redis:7.2-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command: redis-server --appendonly yes ${REDIS_PASSWORD:+--requirepass $REDIS_PASSWORD}
+
+  # Zookeeper
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_logs:/var/lib/zookeeper/log
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Kafka
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_NUM_PARTITIONS: ${KAFKA_NUM_PARTITIONS:-3}
+      KAFKA_DEFAULT_REPLICATION_FACTOR: ${KAFKA_DEFAULT_REPLICATION_FACTOR:-1}
+      KAFKA_BATCH_SIZE: ${KAFKA_BATCH_SIZE:-16384}
+      KAFKA_LINGER_MS: ${KAFKA_LINGER_MS:-5}
+      KAFKA_BUFFER_MEMORY: ${KAFKA_BUFFER_MEMORY:-33554432}
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  order_db_data:
+  payment_db_data:
+  notification_db_data:
+  order_events_data:
+  payment_events_data:
+  notification_events_data:
+  redis_data:
+  zookeeper_data:
+  zookeeper_logs:
+  kafka_data:
+
+networks:
+  ecommerce-network:
+    driver: bridge

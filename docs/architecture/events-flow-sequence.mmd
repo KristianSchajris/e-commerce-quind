@@ -1,0 +1,54 @@
+%% Diagrama de Flujo de Eventos entre Servicios
+%% Secuencia end-to-end de creación, pago y cancelación de órdenes
+sequenceDiagram
+  autonumber
+  participant Client as Cliente
+  participant Gateway as API Gateway
+  participant OrderSvc as Order Service
+  participant Kafka as Kafka (order-events | payment-events)
+  participant PaymentSvc as Payment Service
+  participant NotificationSvc as Notification Service
+
+  %% Creación de Orden
+  Client->>Gateway: POST /api/v1/orders
+  Gateway->>OrderSvc: CreateOrder (Request)
+  OrderSvc-->>OrderSvc: Validar y construir agregados
+  OrderSvc->>Kafka: Publish OrderCreated (topic: order-events)
+  OrderSvc-->>Client: 201 Created (OrderResponse)
+
+  %% Procesamiento de Pagos
+  Kafka-->>PaymentSvc: Consume OrderCreated
+  PaymentSvc-->>PaymentSvc: Procesar pago
+  alt Éxito
+    PaymentSvc->>Kafka: Publish PaymentProcessed (topic: payment-events)
+    Kafka-->>OrderSvc: Consume PaymentProcessed
+    OrderSvc-->>OrderSvc: Transición a PAID
+    OrderSvc->>Kafka: Publish OrderPaid (topic: order-events)
+    Kafka-->>NotificationSvc: Consume OrderPaid
+    NotificationSvc-->>NotificationSvc: Enviar notificación de confirmación
+  else Falla
+    PaymentSvc->>Kafka: Publish PaymentFailed (topic: payment-events)
+    Kafka-->>OrderSvc: Consume PaymentFailed
+    OrderSvc-->>OrderSvc: Transición a FAILED
+    OrderSvc->>Kafka: Publish OrderPaymentFailed (topic: order-events)
+    Kafka-->>NotificationSvc: Consume OrderPaymentFailed
+    NotificationSvc-->>NotificationSvc: Enviar notificación de fallo
+  end
+
+  %% Consulta de Orden
+  Client->>Gateway: GET /api/v1/orders/{id}
+  Gateway->>OrderSvc: Query Order (Request)
+  OrderSvc-->>Client: 200 OK (OrderResponse)
+
+  %% Cancelación de Orden
+  Client->>Gateway: PATCH /api/v1/orders/{id}/cancel
+  Gateway->>OrderSvc: CancelOrder (Request)
+  OrderSvc-->>OrderSvc: Validar cancelación
+  OrderSvc->>Kafka: Publish OrderCancelled (topic: order-events)
+  Kafka-->>NotificationSvc: Consume OrderCancelled
+  NotificationSvc-->>NotificationSvc: Enviar notificación de cancelación
+
+  %% Auditoría (Event Sourcing)
+  Client->>Gateway: GET /api/v1/orders/{id}/events
+  Gateway->>OrderSvc: Retrieve Order Events
+  OrderSvc-->>Client: 200 OK (OrderEventsResponse)

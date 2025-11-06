@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+    spec:
+      containers:
+        - name: payment-service
+          image: ecommerce/payment-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: k8s
+            - name: SERVER_PORT
+              value: "8082"
+            - name: R2DBC_URL
+              value: r2dbc:postgresql://payment-db:5432/paymentdb
+            - name: R2DBC_USERNAME
+              value: paymentuser
+            - name: R2DBC_PASSWORD
+              value: paymentpass
+            - name: MONGODB_URI
+              value: mongodb://payment-events-db:27017/payment_events
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kafka:9092
+            - name: KAFKA_CONSUMER_GROUP_ID
+              value: ecommerce-payment-service
+            - name: KAFKA_AUTO_OFFSET_RESET
+              value: earliest
+            - name: KAFKA_ENABLE_AUTO_COMMIT
+              value: "false"
+            - name: KAFKA_TOPIC_ORDER_EVENTS
+              value: order-events
+            - name: KAFKA_TOPIC_PAYMENT_EVENTS
+              value: payment-events
+            - name: KAFKA_TOPIC_NOTIFICATION_EVENTS
+              value: notification-events
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_DATABASE
+              value: "1"
+            - name: CACHE_TTL_PAYMENT_MINUTES
+              value: "60"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 15
+            periodSeconds: 10

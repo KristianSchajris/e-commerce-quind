@@ -1,0 +1,174 @@
+openapi: 3.0.3
+info:
+  title: Notification Service API
+  version: 1.0.0
+  description: API para gestión de notificaciones y consulta de eventos.
+servers:
+  - url: http://localhost:8083
+paths:
+  /api/v1/notifications:
+    post:
+      summary: Crear una notificación
+      tags: [Notifications]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+          required: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNotificationRequest'
+      responses:
+        '201':
+          description: Notificación creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+  /api/v1/notifications/{notificationId}:
+    get:
+      summary: Obtener notificación por ID
+      tags: [Notifications]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: notificationId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+  /api/v1/notifications/order/{orderId}:
+    get:
+      summary: Listar notificaciones por Order ID
+      tags: [Notifications]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+  /api/v1/notifications/{notificationId}/events:
+    get:
+      summary: Listar eventos de una notificación
+      tags: [Events]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: notificationId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DomainEvent'
+  /api/v1/notifications/{notificationId}/retry/{channel}:
+    post:
+      summary: Reintentar una notificación en canal específico
+      tags: [Notifications]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: notificationId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: channel
+          required: true
+          schema:
+            type: string
+            enum: [EMAIL, SMS, PUSH]
+      responses:
+        '202':
+          description: Retry aceptado
+  /api/v1/notifications/health:
+    get:
+      summary: Health check
+      tags: [Health]
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    CreateNotificationRequest:
+      type: object
+      properties:
+        orderId:
+          type: string
+        recipientEmail:
+          type: string
+          format: email
+        message:
+          type: string
+        channel:
+          type: string
+          enum: [EMAIL, SMS, PUSH]
+      required: [orderId, recipientEmail, message, channel]
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        status:
+          type: string
+        channel:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    DomainEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        aggregateId:
+          type: string
+        aggregateType:
+          type: string
+        eventType:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        data:
+          type: object

@@ -1,0 +1,167 @@
+openapi: 3.0.3
+info:
+  title: Payment Service API
+  version: 1.0.0
+  description: API para procesamiento de pagos y consulta de eventos.
+servers:
+  - url: http://localhost:8082
+paths:
+  /api/v1/payments:
+    post:
+      summary: Procesar un pago
+      tags: [Payments]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+          required: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessPaymentRequest'
+      responses:
+        '201':
+          description: Pago procesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+  /api/v1/payments/{paymentId}:
+    get:
+      summary: Obtener un pago por ID
+      tags: [Payments]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: paymentId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+  /api/v1/payments/order/{orderId}:
+    get:
+      summary: Listar pagos por Order ID
+      tags: [Payments]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+  /api/v1/payments/{paymentId}/events:
+    get:
+      summary: Listar eventos de un pago
+      tags: [Events]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: paymentId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DomainEvent'
+  /api/v1/payments/health:
+    get:
+      summary: Health check
+      tags: [Health]
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    ProcessPaymentRequest:
+      type: object
+      properties:
+        orderId:
+          type: string
+        amount:
+          type: number
+          format: double
+        currency:
+          type: string
+        method:
+          type: string
+          enum: [CARD, CASH, TRANSFER]
+        card:
+          $ref: '#/components/schemas/CardData'
+      required: [orderId, amount, currency, method]
+    CardData:
+      type: object
+      properties:
+        holder:
+          type: string
+        number:
+          type: string
+        exp:
+          type: string
+        cvv:
+          type: string
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        status:
+          type: string
+        amount:
+          type: number
+          format: double
+        currency:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    DomainEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        aggregateId:
+          type: string
+        aggregateType:
+          type: string
+        eventType:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        data:
+          type: object

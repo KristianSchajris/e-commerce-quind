@@ -1,0 +1,238 @@
+{
+  "info": {
+    "name": "E-commerce Quind API Collection",
+    "_postman_id": "ecommerce-quind-collection",
+    "description": "Colección actualizada con puertos, headers de correlación y endpoints de Order, Payment y Notification services.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Genera y propaga un Correlation ID si no existe",
+          "function uuidv4() {",
+          "  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {",
+          "    const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);",
+          "    return v.toString(16);",
+          "  });",
+          "}",
+          "if (!pm.collectionVariables.get('correlationId')) {",
+          "  pm.collectionVariables.set('correlationId', uuidv4());",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrlGateway", "value": "http://localhost:8080" },
+    { "key": "baseUrlOrder", "value": "http://localhost:8081" },
+    { "key": "baseUrlPayment", "value": "http://localhost:8082" },
+    { "key": "baseUrlNotification", "value": "http://localhost:8083" },
+    { "key": "correlationId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "paymentId", "value": "" },
+    { "key": "notificationId", "value": "" },
+    { "key": "channel", "value": "EMAIL" }
+  ],
+  "item": [
+    {
+      "name": "Order Service",
+      "item": [
+        {
+          "name": "Create Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Correlation-Id", "value": "{{correlationId}}" }
+            ],
+            "url": { "raw": "{{baseUrlOrder}}/api/v1/orders" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"c-100\",\n  \"items\": [ { \"productId\": \"p-1\", \"quantity\": 2, \"price\": 25.5 } ],\n  \"shippingAddress\": { \"street\": \"Calle 123\", \"city\": \"Bogotá\", \"country\": \"CO\" }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201/200', function(){ pm.expect([200,201]).to.include(pm.response.code); });",
+                  "try { var json = pm.response.json(); if (json && (json.id || json.orderId)) { pm.collectionVariables.set('orderId', json.id || json.orderId); } } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Order By ID",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlOrder}}/api/v1/orders/{{orderId}}" }
+          }
+        },
+        {
+          "name": "Cancel Order",
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlOrder}}/api/v1/orders/{{orderId}}/cancel" }
+          }
+        },
+        {
+          "name": "Get Order Events",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlOrder}}/api/v1/orders/{{orderId}}/events" }
+          }
+        },
+        {
+          "name": "Get Events By Correlation ID",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlOrder}}/api/v1/orders/events/correlation/{{correlationId}}" }
+          }
+        },
+        {
+          "name": "Order Health",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrlOrder}}/api/v1/orders/health" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payment Service",
+      "item": [
+        {
+          "name": "Process Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Correlation-Id", "value": "{{correlationId}}" }
+            ],
+            "url": { "raw": "{{baseUrlPayment}}/api/v1/payments" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"amount\": 51.0,\n  \"currency\": \"COP\",\n  \"method\": \"CARD\",\n  \"card\": { \"holder\": \"Juan Perez\", \"number\": \"4111111111111111\", \"exp\": \"12/26\", \"cvv\": \"123\" }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201/200', function(){ pm.expect([200,201]).to.include(pm.response.code); });",
+                  "try { var json = pm.response.json(); if (json && (json.id || json.paymentId)) { pm.collectionVariables.set('paymentId', json.id || json.paymentId); } } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Payment By ID",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlPayment}}/api/v1/payments/{{paymentId}}" }
+          }
+        },
+        {
+          "name": "Get Payments By Order",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlPayment}}/api/v1/payments/order/{{orderId}}" }
+          }
+        },
+        {
+          "name": "Get Payment Events",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlPayment}}/api/v1/payments/{{paymentId}}/events" }
+          }
+        },
+        {
+          "name": "Payment Health",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrlPayment}}/api/v1/payments/health" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notification Service",
+      "item": [
+        {
+          "name": "Create Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Correlation-Id", "value": "{{correlationId}}" }
+            ],
+            "url": { "raw": "{{baseUrlNotification}}/api/v1/notifications" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"recipientEmail\": \"user@example.com\",\n  \"message\": \"Tu orden fue creada\",\n  \"channel\": \"EMAIL\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201/200', function(){ pm.expect([200,201]).to.include(pm.response.code); });",
+                  "try { var json = pm.response.json(); if (json && (json.id || json.notificationId)) { pm.collectionVariables.set('notificationId', json.id || json.notificationId); } } catch(e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Notification By ID",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlNotification}}/api/v1/notifications/{{notificationId}}" }
+          }
+        },
+        {
+          "name": "Get Notifications By Order",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlNotification}}/api/v1/notifications/order/{{orderId}}" }
+          }
+        },
+        {
+          "name": "Retry Notification (by channel)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "X-Correlation-Id", "value": "{{correlationId}}" } ],
+            "url": { "raw": "{{baseUrlNotification}}/api/v1/notifications/{{notificationId}}/retry/{{channel}}" }
+          }
+        },
+        {
+          "name": "Notification Health",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrlNotification}}/api/v1/notifications/health" }
+          }
+        }
+      ]
+    }
+  ]
+}

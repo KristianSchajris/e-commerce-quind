@@ -1,0 +1,29 @@
+namespace: ecommerce
+resources:
+  - namespace.yaml
+  - redis-deployment.yaml
+  - redis-service.yaml
+  - zookeeper-deployment.yaml
+  - zookeeper-service.yaml
+  - kafka-deployment.yaml
+  - kafka-service.yaml
+  - order-postgres-statefulset.yaml
+  - order-postgres-service.yaml
+  - payment-postgres-statefulset.yaml
+  - payment-postgres-service.yaml
+  - notification-postgres-statefulset.yaml
+  - notification-postgres-service.yaml
+  - order-mongo-statefulset.yaml
+  - order-mongo-service.yaml
+  - payment-mongo-statefulset.yaml
+  - payment-mongo-service.yaml
+  - notification-mongo-statefulset.yaml
+  - notification-mongo-service.yaml
+  - api-gateway-deployment.yaml
+  - api-gateway-service.yaml
+  - order-service-deployment.yaml
+  - order-service-service.yaml
+  - payment-service-deployment.yaml
+  - payment-service-service.yaml
+  - notification-service-deployment.yaml
+  - notification-service-service.yaml

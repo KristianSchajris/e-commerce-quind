@@ -1,0 +1,41 @@
+spring:
+  profiles:
+    active: test
+  
+  # R2DBC Configuration - will be overridden by TestContainers
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/test_db
+    username: test_user
+    password: test_pass
+    pool:
+      initial-size: 1
+      max-size: 5
+  
+  # Disable other services for integration tests
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/test_db
+  
+  redis:
+    host: localhost
+    port: 6379
+    
+  kafka:
+    bootstrap-servers: localhost:9092
+
+# Logging Configuration for tests
+logging:
+  level:
+    root: WARN
+    com.ecommerce.order: DEBUG
+    org.springframework.data.r2dbc: DEBUG
+    io.r2dbc.postgresql.QUERY: DEBUG
+    org.testcontainers: INFO
+
+# Disable actuator endpoints for tests
+management:
+  endpoints:
+    enabled-by-default: false
+  endpoint:
+    health:
+      enabled: true

@@ -1,0 +1,185 @@
+openapi: 3.0.3
+info:
+  title: Order Service API
+  version: 1.0.0
+  description: API para gestión de órdenes y consulta de eventos.
+servers:
+  - url: http://localhost:8081
+paths:
+  /api/v1/orders:
+    post:
+      summary: Crear una orden
+      tags: [Orders]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+          required: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Orden creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /api/v1/orders/{orderId}:
+    get:
+      summary: Obtener una orden por ID
+      tags: [Orders]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /api/v1/orders/{orderId}/cancel:
+    patch:
+      summary: Cancelar una orden
+      tags: [Orders]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Orden cancelada
+  /api/v1/orders/{orderId}/events:
+    get:
+      summary: Listar eventos de una orden
+      tags: [Events]
+      parameters:
+        - in: header
+          name: X-Correlation-Id
+          schema:
+            type: string
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DomainEvent'
+  /api/v1/orders/events/correlation/{correlationId}:
+    get:
+      summary: Listar eventos por Correlation-ID
+      tags: [Events]
+      parameters:
+        - in: path
+          name: correlationId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DomainEvent'
+  /api/v1/orders/health:
+    get:
+      summary: Health check
+      tags: [Health]
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    CreateOrderRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+      required: [customerId, items, shippingAddress]
+    OrderItem:
+      type: object
+      properties:
+        productId:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+          format: double
+      required: [productId, quantity, price]
+    Address:
+      type: object
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+      required: [street, city, country]
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        customerId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        createdAt:
+          type: string
+          format: date-time
+    DomainEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        aggregateId:
+          type: string
+        aggregateType:
+          type: string
+        eventType:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        data:
+          type: object
