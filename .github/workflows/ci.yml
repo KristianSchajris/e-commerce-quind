@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-test-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Cache Maven
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Verify with coverage thresholds
+        run: mvn -q verify -pl api-gateway,order-service,payment-service,notification-service -am
+
+      - name: Upload aggregated coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-aggregate
+          path: target/site/jacoco-aggregate
+          if-no-files-found: warn
+
+      - name: Upload module coverage reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-modules
+          path: |
+            api-gateway/target/site/jacoco
+            order-service/target/site/jacoco
+            payment-service/target/site/jacoco
+            notification-service/target/site/jacoco
+          if-no-files-found: warn
+
+      # Optional: Codecov badge integration (requires CODECOV_TOKEN secret)
+      # - name: Upload coverage to Codecov
+      #   uses: codecov/codecov-action@v4
+      #   with:
+      #     token: ${{ secrets.CODECOV_TOKEN }}
+      #     files: |
+      #       target/site/jacoco-aggregate/jacoco.xml
+      #       api-gateway/target/site/jacoco/jacoco.xml
+      #       order-service/target/site/jacoco/jacoco.xml
+      #       payment-service/target/site/jacoco/jacoco.xml
+      #       notification-service/target/site/jacoco/jacoco.xml
